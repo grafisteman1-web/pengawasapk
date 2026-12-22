@@ -1,158 +1,161 @@
 name: Build CBT-Pengawas APK (C++ NDK)
 
 on:
-push:
-branches:
-- main
-- master
-pull_request:
-branches:
-- main
-- master
-workflow_dispatch:
+  push:
+    branches:
+      - main
+      - master
+  pull_request:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
 
 jobs:
-build-android-apk:
-runs-on: ubuntu-latest
+  build-android-apk:
+    runs-on: ubuntu-latest
 
-steps:
-  - name: 1. Checkout Repository
-    uses: actions/checkout@v4
+    steps:
+      - name: 1. Checkout Repository
+        uses: actions/checkout@v4
 
-  - name: 2. Deteksi Otomatis Lokasi Proyek
-    id: detect
-    run: |
-      if [ -f "android-app/settings.gradle" ]; then
-        echo "root=." >> "$GITHUB_OUTPUT"
-      elif [ -f "CBT-Pengawas-Android/android-app/settings.gradle" ]; then
-        echo "root=CBT-Pengawas-Android" >> "$GITHUB_OUTPUT"
-      else
-        FOUND=$(find . -maxdepth 3 -path "*/android-app/settings.gradle" | head -n 1)
-        if [ -n "$FOUND" ]; then
-          PROJ_DIR=$(dirname "$(dirname "$FOUND")")
-          echo "root=$PROJ_DIR" >> "$GITHUB_OUTPUT"
-        else
-          echo "ERROR: File android-app/settings.gradle tidak ditemukan di repositori!"
-          ls -la
-          exit 1
-        fi
-      fi
+      - name: 2. Deteksi Otomatis Lokasi Proyek
+        id: detect
+        run: |
+          if [ -f "android-app/settings.gradle" ]; then
+            echo "root=." >> "$GITHUB_OUTPUT"
+          elif [ -f "CBT-Pengawas-Android/android-app/settings.gradle" ]; then
+            echo "root=CBT-Pengawas-Android" >> "$GITHUB_OUTPUT"
+          else
+            FOUND=$(find . -maxdepth 3 -path "*/android-app/settings.gradle" | head -n 1)
+            if [ -n "$FOUND" ]; then
+              PROJ_DIR=$(dirname "$(dirname "$FOUND")")
+              echo "root=$PROJ_DIR" >> "$GITHUB_OUTPUT"
+            else
+              echo "ERROR: File android-app/settings.gradle tidak ditemukan di repositori!"
+              ls -la
+              exit 1
+            fi
+          fi
 
-  - name: 3. Setup JDK 17
-    uses: actions/setup-java@v4
-    with:
-      distribution: 'temurin'
-      java-version: '17'
+      - name: 3. Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
 
-  - name: 4. Generate Icon & Splash Screen Otomatis
-    env:
-      PROJ_ROOT: ${{ steps.detect.outputs.root }}
-    run: |
-      python3 -m pip install --quiet pillow
-      python3 - << 'PYEOF'
-      import os
-      from PIL import Image, ImageDraw
+      - name: 4. Generate Icon & Splash Screen Otomatis
+        env:
+          PROJ_ROOT: ${{ steps.detect.outputs.root }}
+        run: |
+          python3 -m pip install --quiet pillow
+          python3 - << 'PYEOF'
+          import os
+          from PIL import Image, ImageDraw
 
-      proj_root = os.environ.get("PROJ_ROOT", ".")
-      res_dir = os.path.join(proj_root, "android-app/app/src/main/res")
+          proj_root = os.environ.get("PROJ_ROOT", ".")
+          res_dir = os.path.join(proj_root, "android-app/app/src/main/res")
 
-      def pick_first(candidates):
-          for p in candidates:
-              if os.path.exists(p):
-                  return p
-          return None
+          def pick_first(candidates):
+              for p in candidates:
+                  if os.path.exists(p):
+                      return p
+              return None
 
-      ico_src = pick_first([
-          os.path.join(proj_root, "branding/ico.png"),
-          "branding/ico.png",
-          os.path.join(proj_root, "ico.png"),
-          "ico.png",
-      ])
-      splash_src = pick_first([
-          os.path.join(proj_root, "branding/splash.png"),
-          "branding/splash.png",
-          os.path.join(proj_root, "splash.png"),
-          "splash.png",
-      ])
+          ico_src = pick_first([
+              os.path.join(proj_root, "branding/ico.png"),
+              "branding/ico.png",
+              os.path.join(proj_root, "ico.png"),
+              "ico.png",
+          ])
+          splash_src = pick_first([
+              os.path.join(proj_root, "branding/splash.png"),
+              "branding/splash.png",
+              os.path.join(proj_root, "splash.png"),
+              "splash.png",
+          ])
 
-      def make_fallback_ico():
-          img = Image.new("RGBA", (512, 512), (234, 88, 12, 255))
-          d = ImageDraw.Draw(img)
-          d.ellipse((64, 64, 448, 448), fill=(255, 255, 255, 255))
-          d.ellipse((140, 140, 372, 372), fill=(234, 88, 12, 255))
-          return img
+          def make_fallback_ico():
+              img = Image.new("RGBA", (512, 512), (234, 88, 12, 255))
+              d = ImageDraw.Draw(img)
+              d.ellipse((64, 64, 448, 448), fill=(255, 255, 255, 255))
+              d.ellipse((140, 140, 372, 372), fill=(234, 88, 12, 255))
+              return img
 
-      def make_fallback_splash():
-          return Image.new("RGBA", (1080, 1920), (234, 88, 12, 255))
+          def make_fallback_splash():
+              return Image.new("RGBA", (1080, 1920), (234, 88, 12, 255))
 
-      print(f"Using icon: {ico_src or 'fallback'} | splash: {splash_src or 'fallback'}")
-      ico = Image.open(ico_src).convert("RGBA") if ico_src else make_fallback_ico()
-      splash = Image.open(splash_src).convert("RGBA") if splash_src else make_fallback_splash()
+          print(f"Using icon: {ico_src or 'fallback'} | splash: {splash_src or 'fallback'}")
+          ico = Image.open(ico_src).convert("RGBA") if ico_src else make_fallback_ico()
+          splash = Image.open(splash_src).convert("RGBA") if splash_src else make_fallback_splash()
 
-      # Adaptive icon foreground (432x432 dengan safe-zone 68%)
-      fg_size = 432
-      inner = int(fg_size * 0.68)
-      ico_fit = ico.copy()
-      ico_fit.thumbnail((inner, inner), Image.Resampling.LANCZOS)
-      fg = Image.new("RGBA", (fg_size, fg_size), (0, 0, 0, 0))
-      fg.paste(ico_fit, ((fg_size - ico_fit.width) // 2, (fg_size - ico_fit.height) // 2), ico_fit)
+          fg_size = 432
+          inner = int(fg_size * 0.68)
+          ico_fit = ico.copy()
+          ico_fit.thumbnail((inner, inner), Image.Resampling.LANCZOS)
+          fg = Image.new("RGBA", (fg_size, fg_size), (0, 0, 0, 0))
+          fg.paste(ico_fit, ((fg_size - ico_fit.width) // 2, (fg_size - ico_fit.height) // 2), ico_fit)
 
-      nodpi_dir = os.path.join(res_dir, "drawable-nodpi")
-      os.makedirs(nodpi_dir, exist_ok=True)
-      fg.save(os.path.join(nodpi_dir, "ic_launcher_foreground.png"))
+          nodpi_dir = os.path.join(res_dir, "drawable-nodpi")
+          os.makedirs(nodpi_dir, exist_ok=True)
+          fg.save(os.path.join(nodpi_dir, "ic_launcher_foreground.png"))
 
-      if splash.width > 1080:
-          ratio = 1080.0 / splash.width
-          splash = splash.resize((1080, int(splash.height * ratio)), Image.Resampling.LANCZOS)
-      splash.convert("RGB").save(os.path.join(nodpi_dir, "splash_bg.png"), optimize=True)
+          if splash.width > 1080:
+              ratio = 1080.0 / splash.width
+              splash = splash.resize((1080, int(splash.height * ratio)), Image.Resampling.LANCZOS)
+          splash.convert("RGB").save(os.path.join(nodpi_dir, "splash_bg.png"), optimize=True)
 
-      densities = {
-          "mipmap-mdpi": 48,
-          "mipmap-hdpi": 72,
-          "mipmap-xhdpi": 96,
-          "mipmap-xxhdpi": 144,
-          "mipmap-xxxhdpi": 192,
-      }
-      for folder, sz in densities.items():
-          out_dir = os.path.join(res_dir, folder)
-          os.makedirs(out_dir, exist_ok=True)
-          bg = Image.new("RGBA", (sz, sz), (255, 247, 237, 255))
-          pad = int(sz * 0.84)
-          thumb = ico.copy()
-          thumb.thumbnail((pad, pad), Image.Resampling.LANCZOS)
-          bg.paste(thumb, ((sz - thumb.width) // 2, (sz - thumb.height) // 2), thumb)
-          bg.save(os.path.join(out_dir, "ic_launcher.png"))
-          bg.save(os.path.join(out_dir, "ic_launcher_round.png"))
+          densities = {
+              "mipmap-mdpi": 48,
+              "mipmap-hdpi": 72,
+              "mipmap-xhdpi": 96,
+              "mipmap-xxhdpi": 144,
+              "mipmap-xxxhdpi": 192,
+          }
+          for folder, sz in densities.items():
+              out_dir = os.path.join(res_dir, folder)
+              os.makedirs(out_dir, exist_ok=True)
+              bg = Image.new("RGBA", (sz, sz), (255, 247, 237, 255))
+              pad = int(sz * 0.84)
+              thumb = ico.copy()
+              thumb.thumbnail((pad, pad), Image.Resampling.LANCZOS)
+              bg.paste(thumb, ((sz - thumb.width) // 2, (sz - thumb.height) // 2), thumb)
+              bg.save(os.path.join(out_dir, "ic_launcher.png"))
+              bg.save(os.path.join(out_dir, "ic_launcher_round.png"))
 
-      print("Icons & Splash Screen berhasil digenerate!")
-      PYEOF
+          print("Icons & Splash Screen berhasil digenerate!")
+          PYEOF
 
-  - name: 5. Install Android NDK & CMake
-    run: |
-      set +o pipefail
-      SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
-      yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-      "$SDK/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0" "ndk;26.3.11579264" "cmake;3.22.1"
+      - name: 5. Install Android NDK & CMake
+        run: |
+          set +o pipefail
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          SDKMGR="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMGR" ]; then
+            SDKMGR="$(command -v sdkmanager)"
+          fi
+          yes | "$SDKMGR" --licenses > /dev/null 2>&1 || true
+          "$SDKMGR" "platforms;android-34" "build-tools;34.0.0" "ndk;26.3.11579264" "cmake;3.22.1"
 
-  - name: 6. Setup Gradle 8.7
-    uses: gradle/actions/setup-gradle@v4
-    with:
-      gradle-version: '8.7'
+      - name: 6. Setup Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
 
-  - name: 7. Build Native C++ & Android APK
-    working-directory: ${{ steps.detect.outputs.root }}/android-app
-    run: gradle assembleDebug --no-daemon --stacktrace
+      - name: 7. Build Native C++ & Android APK
+        working-directory: ${{ steps.detect.outputs.root }}/android-app
+        run: gradle assembleDebug --no-daemon --stacktrace
 
-  - name: 8. Siapkan File APK Siap Pasang
-    env:
-      PROJ_ROOT: ${{ steps.detect.outputs.root }}
-    run: |
-      mkdir -p dist
-      cp "$PROJ_ROOT/android-app/app/build/outputs/apk/debug/app-debug.apk" dist/CBT-Pengawas-v1.0.apk
+      - name: 8. Siapkan File APK Siap Pasang
+        env:
+          PROJ_ROOT: ${{ steps.detect.outputs.root }}
+        run: |
+          mkdir -p dist
+          cp "$PROJ_ROOT/android-app/app/build/outputs/apk/debug/app-debug.apk" dist/CBT-Pengawas-v1.0.apk
 
-  - name: 9. Upload APK Artifact
-    uses: actions/upload-artifact@v4
-    with:
-      name: CBT-Pengawas-APK
-      path: dist/CBT-Pengawas-v1.0.apk
-      retention-days: 30
+      - name: 9. Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CBT-Pengawas-APK
+          path: dist/CBT-Pengawas-v1.0.apk
+          retention-days: 30

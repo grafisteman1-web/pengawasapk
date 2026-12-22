@@ -27,10 +27,15 @@ steps:
       elif [ -f "CBT-Pengawas-Android/android-app/settings.gradle" ]; then
         echo "root=CBT-Pengawas-Android" >> "$GITHUB_OUTPUT"
       else
-        echo "ERROR: File android-app/settings.gradle tidak ditemukan di repositori!"
-        echo "Pastikan isi folder CBT-Pengawas-Android sudah di-upload ke repositori."
-        ls -la
-        exit 1
+        FOUND=$(find . -maxdepth 3 -path "*/android-app/settings.gradle" | head -n 1)
+        if [ -n "$FOUND" ]; then
+          PROJ_DIR=$(dirname "$(dirname "$FOUND")")
+          echo "root=$PROJ_DIR" >> "$GITHUB_OUTPUT"
+        else
+          echo "ERROR: File android-app/settings.gradle tidak ditemukan di repositori!"
+          ls -la
+          exit 1
+        fi
       fi
 
   - name: 3. Setup JDK 17
@@ -125,8 +130,9 @@ steps:
   - name: 5. Install Android NDK & CMake
     run: |
       set +o pipefail
-      yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-      "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0" "ndk;26.3.11579264" "cmake;3.22.1"
+      SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+      yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+      "$SDK/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0" "ndk;26.3.11579264" "cmake;3.22.1"
 
   - name: 6. Setup Gradle 8.7
     uses: gradle/actions/setup-gradle@v4
